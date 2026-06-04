@@ -1,3 +1,14 @@
+var __assign = (this && this.__assign) || function () {
+    __assign = Object.assign || function(t) {
+        for (var s, i = 1, n = arguments.length; i < n; i++) {
+            s = arguments[i];
+            for (var p in s) if (Object.prototype.hasOwnProperty.call(s, p))
+                t[p] = s[p];
+        }
+        return t;
+    };
+    return __assign.apply(this, arguments);
+};
 var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, generator) {
     function adopt(value) { return value instanceof P ? value : new P(function (resolve) { resolve(value); }); }
     return new (P || (P = Promise))(function (resolve, reject) {
@@ -34,7 +45,7 @@ var __generator = (this && this.__generator) || function (thisArg, body) {
         if (op[0] & 5) throw op[1]; return { value: op[0] ? op[1] : void 0, done: true };
     }
 };
-import { defineConfig } from 'vite';
+import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 function readJsonBody(body) {
     try {
@@ -65,6 +76,7 @@ function createAssistResponse(payload) {
                 ? '我有一块头皮发红发痒的地方，已经很多年了。天气热或出汗时会更严重。'
                 : text,
             plainLanguageExplanation: 'This helps NHS staff see the issue in English and helps the user understand it in their chosen language.',
+            imageContext: payload.imageDataUrl ? 'A photo was included as supporting context. This tool does not diagnose from images.' : '',
         };
     }
     if (payload.mode === 'care_summary') {
@@ -81,7 +93,7 @@ function createAssistResponse(payload) {
                     : 'This may be suitable for GP advice or an appointment.',
             whyThisMayHelp: 'It gives NHS staff a short plain-language summary and helps the person explain the issue clearly.',
             safetyNote: 'This tool cannot diagnose you. If symptoms worsen or you feel seriously unwell, use NHS 111 or call 999 in an emergency.',
-            englishForNHSStaff: text,
+            englishForNHSStaff: payload.note || text,
             shareableSummary: "".concat(text, "\n\nSuggested next step: ").concat(suggestedNextStep),
         };
     }
@@ -105,96 +117,252 @@ function createAssistResponse(payload) {
             shareableSummary: 'Medication: Ketoconazole shampoo\nInstruction: Use twice weekly\nTime: Tuesday and Friday\nDuration: For six weeks',
         };
     }
+    if (payload.mode === 'transcribe') {
+        return {
+            mode: 'transcribe',
+            transcript: payload.language === '中文'
+                ? '我头皮有一块地方一直痒，有红斑，很多年了。'
+                : 'I have had a red itchy patch on my scalp for several years.',
+        };
+    }
     return {
         mode: 'simplify',
         plainLanguageExplanation: 'Simplified plain-language output is available in the fallback mode.',
         keyInformation: ['Use medicated shampoo', 'Twice a week', 'Continue for six weeks'],
     };
 }
-export default defineConfig({
-    plugins: [
-        react(),
-        {
-            name: 'nhs-access-companion-api',
-            configureServer: function (server) {
-                var _this = this;
-                server.middlewares.use('/api/assist', function (request, response, next) { return __awaiter(_this, void 0, void 0, function () {
-                    var body, _a, apiKey, fallbackData, controller, completion, rawText, error_1;
-                    return __generator(this, function (_b) {
-                        switch (_b.label) {
-                            case 0:
-                                if (request.method !== 'POST') {
-                                    next();
-                                    return [2 /*return*/];
-                                }
-                                _a = readJsonBody;
-                                return [4 /*yield*/, readRequestBody(request)];
-                            case 1:
-                                body = _a.apply(void 0, [_b.sent()]);
-                                apiKey = process.env.OPENAI_API_KEY;
-                                fallbackData = createAssistResponse(body);
-                                if (!apiKey) {
+function extractResponseText(data) {
+    var _a;
+    var response = data;
+    if (typeof response.output_text === 'string') {
+        return response.output_text;
+    }
+    var text = (_a = response.output) === null || _a === void 0 ? void 0 : _a.flatMap(function (item) { var _a; return (_a = item.content) !== null && _a !== void 0 ? _a : []; }).map(function (content) { return content.text; }).filter(function (item) { return typeof item === 'string'; }).join('\n');
+    return text || '';
+}
+function parseJsonObject(text) {
+    var _a;
+    var trimmed = text.trim();
+    var jsonText = trimmed.startsWith('{') ? trimmed : ((_a = trimmed.match(/\{[\s\S]*\}/)) === null || _a === void 0 ? void 0 : _a[0]) || '';
+    if (!jsonText) {
+        return {};
+    }
+    try {
+        return JSON.parse(jsonText);
+    }
+    catch (_b) {
+        return {};
+    }
+}
+function dataUrlToBlob(dataUrl) {
+    var _a;
+    var _b = dataUrl.split(','), header = _b[0], base64 = _b[1];
+    var type = ((_a = header.match(/data:(.*?);base64/)) === null || _a === void 0 ? void 0 : _a[1]) || 'application/octet-stream';
+    return new Blob([Buffer.from(base64 || '', 'base64')], { type: type });
+}
+function transcribeAudio(payload, apiKey, transcriptionModel) {
+    return __awaiter(this, void 0, void 0, function () {
+        var form, transcription, _a, data;
+        return __generator(this, function (_b) {
+            switch (_b.label) {
+                case 0:
+                    if (!payload.audioDataUrl) {
+                        return [2 /*return*/, createAssistResponse(payload)];
+                    }
+                    form = new FormData();
+                    form.append('model', transcriptionModel);
+                    form.append('file', dataUrlToBlob(payload.audioDataUrl), 'symptom-voice.webm');
+                    return [4 /*yield*/, fetch('https://api.openai.com/v1/audio/transcriptions', {
+                            method: 'POST',
+                            headers: {
+                                Authorization: "Bearer ".concat(apiKey),
+                            },
+                            body: form,
+                        })];
+                case 1:
+                    transcription = _b.sent();
+                    if (!!transcription.ok) return [3 /*break*/, 3];
+                    _a = Error.bind;
+                    return [4 /*yield*/, transcription.text()];
+                case 2: throw new (_a.apply(Error, [void 0, _b.sent()]))();
+                case 3: return [4 /*yield*/, transcription.json()];
+                case 4:
+                    data = (_b.sent());
+                    return [2 /*return*/, {
+                            mode: 'transcribe',
+                            transcript: data.text || '',
+                        }];
+            }
+        });
+    });
+}
+function createPrompt(payload, fallbackData) {
+    var mode = payload.mode || 'simplify';
+    var selectedLanguage = payload.language || 'English';
+    var fieldsByMode = {
+        translate: 'originalText, englishText, translatedText, plainLanguageExplanation, imageContext',
+        care_summary: 'summary, suggestedNextStep, whyThisMayHelp, safetyNote, englishForNHSStaff, shareableSummary',
+        appointment_summary: 'transcript, translation, plainLanguageExplanation, keyInformation, aftercareActions, urgentHelpWarning',
+        aftercare: 'summary, medicationSchedule, reminders, shareableSummary',
+        simplify: 'plainLanguageExplanation, keyInformation',
+    };
+    var modeInstructions = {
+        translate: [
+            'Translate the user description into clear English for NHS staff.',
+            'Also provide a translated version in the selected user language when useful.',
+            'If an image is included, describe only observable non-diagnostic context that may help the user explain the issue.',
+            'Do not infer a condition, risk level, or diagnosis from the image.',
+        ].join(' '),
+        care_summary: [
+            'Create an accessibility-focused care summary, not a diagnosis.',
+            'Use the original concern and any English translation already provided.',
+            'Suggest a cautious next step from Pharmacy, GP, NHS 111, or Emergency 999 based only on the user answers.',
+            'Include a clear safety note and avoid risk scores or clinical certainty.',
+        ].join(' '),
+        appointment_summary: [
+            'Summarise what the doctor said in plain language.',
+            'Extract treatment or medication instructions, follow-up actions, questions to ask, and when to seek urgent help.',
+            'Translate into the selected user language where helpful.',
+        ].join(' '),
+        aftercare: [
+            'Create a practical aftercare plan in simple language.',
+            'Include medication schedule wording, reminders, and a shareable family or GP summary.',
+            'Do not prescribe new medication or add clinical claims.',
+        ].join(' '),
+        simplify: 'Explain the supplied healthcare text in simple plain language and extract key information.',
+    };
+    return [
+        'You are powering an NHS Access Companion prototype.',
+        'Product role: an accessibility layer before, during, and after NHS care.',
+        'Hard safety rule: this is not a diagnosis tool. Do not diagnose, prescribe, triage with clinical certainty, or claim clinical accuracy.',
+        'Emergency rule: if user-provided information suggests a life-threatening emergency, advise calling 999 immediately.',
+        'Image rule: photos are only supporting context to help the user explain their concern. Do not identify a condition from an image.',
+        "Mode: ".concat(mode, ". Selected user language: ").concat(selectedLanguage, "."),
+        "Return only one JSON object with these fields when applicable: ".concat(fieldsByMode[mode] || fieldsByMode.simplify, "."),
+        "Mode instructions: ".concat(modeInstructions[mode] || modeInstructions.simplify),
+        'Use simple, high-contrast, plain language suitable for digitally excluded NHS users.',
+        'Keep answers concise enough for a mobile screen.',
+        "User text: ".concat(payload.text || ''),
+        "Known English translation or note: ".concat(payload.note || ''),
+        "Image filename if present: ".concat(payload.imageName || ''),
+        "Answers: ".concat(JSON.stringify(payload.answers || {})),
+        "Fallback shape example: ".concat(JSON.stringify(fallbackData)),
+    ].join('\n');
+}
+export default defineConfig(function (_a) {
+    var mode = _a.mode;
+    var env = loadEnv(mode, process.cwd(), '');
+    return {
+        plugins: [
+            react(),
+            {
+                name: 'nhs-access-companion-api',
+                configureServer: function (server) {
+                    var _this = this;
+                    server.middlewares.use('/api/assist', function (request, response, next) { return __awaiter(_this, void 0, void 0, function () {
+                        var body, _a, apiKey, fallbackData, controller, data_1, content, completion, rawJson, parsed, data, error_1;
+                        return __generator(this, function (_b) {
+                            switch (_b.label) {
+                                case 0:
+                                    if (request.method !== 'POST') {
+                                        next();
+                                        return [2 /*return*/];
+                                    }
+                                    _a = readJsonBody;
+                                    return [4 /*yield*/, readRequestBody(request)];
+                                case 1:
+                                    body = _a.apply(void 0, [_b.sent()]);
+                                    apiKey = env.OPENAI_API_KEY || process.env.OPENAI_API_KEY;
+                                    fallbackData = createAssistResponse(body);
+                                    if (!apiKey) {
+                                        response.statusCode = 200;
+                                        response.setHeader('Content-Type', 'application/json');
+                                        response.end(JSON.stringify({ ok: true, mode: 'placeholder', data: fallbackData }));
+                                        return [2 /*return*/];
+                                    }
+                                    controller = new AbortController();
+                                    request.on('close', function () { return controller.abort(); });
+                                    _b.label = 2;
+                                case 2:
+                                    _b.trys.push([2, 7, , 8]);
+                                    if (!(body.mode === 'transcribe')) return [3 /*break*/, 4];
+                                    return [4 /*yield*/, transcribeAudio(body, apiKey, env.OPENAI_TRANSCRIPTION_MODEL || process.env.OPENAI_TRANSCRIPTION_MODEL || 'gpt-4o-mini-transcribe')];
+                                case 3:
+                                    data_1 = _b.sent();
                                     response.statusCode = 200;
                                     response.setHeader('Content-Type', 'application/json');
-                                    response.end(JSON.stringify({ ok: true, mode: 'placeholder', data: fallbackData }));
+                                    response.end(JSON.stringify({ ok: true, mode: 'openai', data: data_1 }));
                                     return [2 /*return*/];
-                                }
-                                controller = new AbortController();
-                                request.on('close', function () { return controller.abort(); });
-                                _b.label = 2;
-                            case 2:
-                                _b.trys.push([2, 5, , 6]);
-                                return [4 /*yield*/, fetch('https://api.openai.com/v1/responses', {
-                                        method: 'POST',
-                                        signal: controller.signal,
-                                        headers: {
-                                            Authorization: "Bearer ".concat(apiKey),
-                                            'Content-Type': 'application/json',
+                                case 4:
+                                    content = [
+                                        {
+                                            type: 'input_text',
+                                            text: createPrompt(body, fallbackData),
                                         },
-                                        body: JSON.stringify({
-                                            model: 'gpt-4.1-mini',
-                                            input: [
-                                                {
-                                                    role: 'system',
-                                                    content: 'You support NHS access guidance. Do not diagnose. Return short, plain-language help as JSON.',
-                                                },
-                                                {
-                                                    role: 'user',
-                                                    content: JSON.stringify(body),
-                                                },
-                                            ],
-                                        }),
-                                    })];
-                            case 3:
-                                completion = _b.sent();
-                                return [4 /*yield*/, completion.text()];
-                            case 4:
-                                rawText = _b.sent();
-                                response.statusCode = completion.ok ? 200 : completion.status;
-                                response.setHeader('Content-Type', 'application/json');
-                                response.end(JSON.stringify({
-                                    ok: completion.ok,
-                                    mode: 'openai',
-                                    data: fallbackData,
-                                    rawText: rawText,
-                                }));
-                                return [3 /*break*/, 6];
-                            case 5:
-                                error_1 = _b.sent();
-                                response.statusCode = 200;
-                                response.setHeader('Content-Type', 'application/json');
-                                response.end(JSON.stringify({
-                                    ok: true,
-                                    mode: 'fallback',
-                                    error: error_1 instanceof Error ? error_1.message : 'Unknown error',
-                                    data: fallbackData,
-                                }));
-                                return [3 /*break*/, 6];
-                            case 6: return [2 /*return*/];
-                        }
-                    });
-                }); });
+                                    ];
+                                    if (body.imageDataUrl) {
+                                        content.push({
+                                            type: 'input_image',
+                                            image_url: body.imageDataUrl,
+                                            detail: 'low',
+                                        });
+                                    }
+                                    return [4 /*yield*/, fetch('https://api.openai.com/v1/responses', {
+                                            method: 'POST',
+                                            signal: controller.signal,
+                                            headers: {
+                                                Authorization: "Bearer ".concat(apiKey),
+                                                'Content-Type': 'application/json',
+                                            },
+                                            body: JSON.stringify({
+                                                model: env.OPENAI_RESPONSES_MODEL || process.env.OPENAI_RESPONSES_MODEL || 'gpt-4o-mini',
+                                                input: [
+                                                    {
+                                                        role: 'system',
+                                                        content: 'Return only valid JSON. Support NHS access, translation, transcription summaries, and aftercare. Never diagnose.',
+                                                    },
+                                                    {
+                                                        role: 'user',
+                                                        content: content,
+                                                    },
+                                                ],
+                                            }),
+                                        })];
+                                case 5:
+                                    completion = _b.sent();
+                                    return [4 /*yield*/, completion.json()];
+                                case 6:
+                                    rawJson = _b.sent();
+                                    if (!completion.ok) {
+                                        throw new Error(JSON.stringify(rawJson));
+                                    }
+                                    parsed = parseJsonObject(extractResponseText(rawJson));
+                                    data = __assign(__assign({}, fallbackData), parsed);
+                                    response.statusCode = 200;
+                                    response.setHeader('Content-Type', 'application/json');
+                                    response.end(JSON.stringify({
+                                        ok: true,
+                                        mode: 'openai',
+                                        data: data,
+                                    }));
+                                    return [3 /*break*/, 8];
+                                case 7:
+                                    error_1 = _b.sent();
+                                    response.statusCode = 200;
+                                    response.setHeader('Content-Type', 'application/json');
+                                    response.end(JSON.stringify({
+                                        ok: true,
+                                        mode: 'fallback',
+                                        error: error_1 instanceof Error ? error_1.message : 'Unknown error',
+                                        data: fallbackData,
+                                    }));
+                                    return [3 /*break*/, 8];
+                                case 8: return [2 /*return*/];
+                            }
+                        });
+                    }); });
+                },
             },
-        },
-    ],
+        ],
+    };
 });
