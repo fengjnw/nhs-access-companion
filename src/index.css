@@ -1,0 +1,69 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+    color: #0f2d52;
+    background:
+        radial-gradient(circle at top left, rgba(0, 93, 170, 0.18), transparent 34%),
+        radial-gradient(circle at bottom right, rgba(0, 149, 217, 0.12), transparent 28%),
+        linear-gradient(180deg, #eff6ff 0%, #f8fbff 42%, #eef5fb 100%);
+    font-synthesis: none;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+    min-height: 100%;
+}
+
+body {
+    margin: 0;
+    min-width: 320px;
+    min-height: 100vh;
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+button,
+input,
+textarea,
+select {
+    font: inherit;
+}
+
+::selection {
+    background: rgba(0, 95, 170, 0.2);
+}
+
+@layer components {
+    .nhs-card {
+        @apply rounded-[28px] border border-slate-200/80 bg-white/90 shadow-soft backdrop-blur;
+    }
+
+    .nhs-pill {
+        @apply inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-sky-300 hover:text-sky-700;
+    }
+
+    .nhs-action {
+        @apply flex w-full items-center justify-between rounded-2xl border border-slate-200 bg-white px-5 py-4 text-left text-lg font-semibold text-slate-800 shadow-sm transition hover:-translate-y-0.5 hover:border-sky-300 hover:shadow-md focus:outline-none focus:ring-4 focus:ring-sky-200;
+    }
+
+    .nhs-large-button {
+        @apply inline-flex items-center justify-center rounded-2xl bg-[#005EB8] px-6 py-4 text-lg font-semibold text-white shadow-lg shadow-sky-900/20 transition hover:bg-[#004c97] hover:shadow-xl focus:outline-none focus:ring-4 focus:ring-sky-200;
+    }
+
+    .nhs-secondary-button {
+        @apply inline-flex items-center justify-center rounded-2xl border border-slate-300 bg-white px-5 py-3 text-base font-semibold text-slate-700 transition hover:border-sky-300 hover:text-sky-700 focus:outline-none focus:ring-4 focus:ring-sky-200;
+    }
+
+    .nhs-screen-label {
+        @apply text-xs font-bold uppercase tracking-[0.28em] text-sky-700;
+    }
+}
