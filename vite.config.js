@@ -52,17 +52,63 @@ function readRequestBody(request) {
     });
 }
 function createAssistResponse(payload) {
-    var _a;
-    var userText = ((_a = payload.userText) === null || _a === void 0 ? void 0 : _a.trim()) || 'No free text provided.';
+    var _a, _b, _c, _d, _e;
+    var text = ((_a = payload.text) === null || _a === void 0 ? void 0 : _a.trim()) || 'No free text provided.';
+    if (payload.mode === 'translate') {
+        return {
+            mode: 'translate',
+            originalText: text,
+            englishText: payload.language === '中文'
+                ? 'I have had a red itchy patch on my scalp for several years. It sometimes becomes worse when I am hot or sweating.'
+                : text,
+            translatedText: payload.language === '中文'
+                ? '我有一块头皮发红发痒的地方，已经很多年了。天气热或出汗时会更严重。'
+                : text,
+            plainLanguageExplanation: 'This helps NHS staff see the issue in English and helps the user understand it in their chosen language.',
+        };
+    }
+    if (payload.mode === 'care_summary') {
+        var discomfort = Number((_c = (_b = payload.answers) === null || _b === void 0 ? void 0 : _b.discomfort) !== null && _c !== void 0 ? _c : 3);
+        var urgent = String((_e = (_d = payload.answers) === null || _d === void 0 ? void 0 : _d.urgent) !== null && _e !== void 0 ? _e : 'No') === 'Yes';
+        var suggestedNextStep = urgent ? 'Emergency 999' : discomfort >= 4 ? 'NHS 111' : 'GP';
+        return {
+            mode: 'care_summary',
+            summary: "Concern: ".concat(text),
+            suggestedNextStep: urgent
+                ? 'If this feels life-threatening or suddenly severe, call 999 now.'
+                : suggestedNextStep === 'NHS 111'
+                    ? 'This may be suitable for NHS 111 urgent advice.'
+                    : 'This may be suitable for GP advice or an appointment.',
+            whyThisMayHelp: 'It gives NHS staff a short plain-language summary and helps the person explain the issue clearly.',
+            safetyNote: 'This tool cannot diagnose you. If symptoms worsen or you feel seriously unwell, use NHS 111 or call 999 in an emergency.',
+            englishForNHSStaff: text,
+            shareableSummary: "".concat(text, "\n\nSuggested next step: ").concat(suggestedNextStep),
+        };
+    }
+    if (payload.mode === 'appointment_summary') {
+        return {
+            mode: 'appointment_summary',
+            transcript: text,
+            translation: text,
+            plainLanguageExplanation: 'The doctor is recommending a treatment plan and follow-up advice.',
+            keyInformation: ['Use medicated shampoo', 'Twice a week', 'Continue for six weeks', 'Seek help if symptoms get worse'],
+            aftercareActions: ['Follow the shampoo schedule', 'Return if symptoms worsen', 'Keep a note of side effects or missed doses'],
+            urgentHelpWarning: 'If you develop breathing problems, heavy bleeding, sudden weakness, or severe worsening, seek urgent help.',
+        };
+    }
+    if (payload.mode === 'aftercare') {
+        return {
+            mode: 'aftercare',
+            summary: 'Medication plan and aftercare support are ready.',
+            medicationSchedule: 'Use twice weekly. Tuesday and Friday. For six weeks.',
+            reminders: ['Set a reminder before each dose', 'Keep the diary entry for future appointments', 'Share the plan with a carer if needed'],
+            shareableSummary: 'Medication: Ketoconazole shampoo\nInstruction: Use twice weekly\nTime: Tuesday and Friday\nDuration: For six weeks',
+        };
+    }
     return {
-        summary: 'Prototype response prepared. Connect your OpenAI key to return a live, user-specific explanation later.',
-        safety: 'This tool supports access to NHS services and does not diagnose conditions.',
-        nextSteps: [
-            'Use plain-language guidance.',
-            'Offer the safest appropriate NHS route.',
-            'Translate or read aloud the message if needed.',
-        ],
-        generatedMessage: "".concat(userText, "\n\nI would like help understanding the next step and how to contact the right NHS service."),
+        mode: 'simplify',
+        plainLanguageExplanation: 'Simplified plain-language output is available in the fallback mode.',
+        keyInformation: ['Use medicated shampoo', 'Twice a week', 'Continue for six weeks'],
     };
 }
 export default defineConfig({
@@ -73,7 +119,7 @@ export default defineConfig({
             configureServer: function (server) {
                 var _this = this;
                 server.middlewares.use('/api/assist', function (request, response, next) { return __awaiter(_this, void 0, void 0, function () {
-                    var body, _a, apiKey, data, controller, completion, rawText, error_1;
+                    var body, _a, apiKey, fallbackData, controller, completion, rawText, error_1;
                     return __generator(this, function (_b) {
                         switch (_b.label) {
                             case 0:
@@ -86,11 +132,11 @@ export default defineConfig({
                             case 1:
                                 body = _a.apply(void 0, [_b.sent()]);
                                 apiKey = process.env.OPENAI_API_KEY;
+                                fallbackData = createAssistResponse(body);
                                 if (!apiKey) {
-                                    data = createAssistResponse(body);
                                     response.statusCode = 200;
                                     response.setHeader('Content-Type', 'application/json');
-                                    response.end(JSON.stringify({ ok: true, mode: 'placeholder', data: data }));
+                                    response.end(JSON.stringify({ ok: true, mode: 'placeholder', data: fallbackData }));
                                     return [2 /*return*/];
                                 }
                                 controller = new AbortController();
@@ -129,6 +175,7 @@ export default defineConfig({
                                 response.end(JSON.stringify({
                                     ok: completion.ok,
                                     mode: 'openai',
+                                    data: fallbackData,
                                     rawText: rawText,
                                 }));
                                 return [3 /*break*/, 6];
@@ -140,7 +187,7 @@ export default defineConfig({
                                     ok: true,
                                     mode: 'fallback',
                                     error: error_1 instanceof Error ? error_1.message : 'Unknown error',
-                                    data: createAssistResponse(body),
+                                    data: fallbackData,
                                 }));
                                 return [3 /*break*/, 6];
                             case 6: return [2 /*return*/];
