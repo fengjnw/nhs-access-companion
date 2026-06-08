@@ -37,12 +37,12 @@ export function HealthDiary({ entries, onStatus }: HealthDiaryProps) {
             )}
         >
             <div className="space-y-3">
-                <p className="text-sm leading-6 text-slate-600">
+                <p className="text-xs leading-5 text-slate-600">
                     Diary entries are stored only in React state in this MVP. This keeps the demo privacy-conscious and easy to reset.
                 </p>
                 {entries.map((entry) => (
-                    <article key={entry.id} className="rounded-md border border-slate-200 bg-slate-50 p-4">
-                        <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+                    <article key={entry.id} className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                        <div className="flex flex-col gap-1">
                             <h3 className="font-bold text-slate-950">{entry.title}</h3>
                             <span className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-500">{entry.type}</span>
                         </div>

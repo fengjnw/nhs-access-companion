@@ -67,7 +67,7 @@ export function UnwellFlow({ language, onSaveEntry, onStatus }: UnwellFlowProps)
     }
 
     return (
-        <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="space-y-4">
             <Panel eyebrow="Before care" title="Prepare a clear explanation">
                 <div className="space-y-4">
                     <Notice tone="warning" title="Safety boundary">
@@ -77,16 +77,16 @@ export function UnwellFlow({ language, onSaveEntry, onStatus }: UnwellFlowProps)
                     <label className="block text-sm font-semibold text-slate-800">
                         What is happening?
                         <textarea
-                            className="mt-2 min-h-36 w-full rounded-md border border-slate-300 px-3 py-3 text-base leading-6 focus:border-[#005eb8] focus:outline-none focus:ring-4 focus:ring-sky-100"
+                            className="mt-2 min-h-32 w-full rounded-2xl border border-slate-300 px-3 py-3 text-base leading-6 focus:border-[#005eb8] focus:outline-none focus:ring-4 focus:ring-sky-100"
                             value={symptomText}
                             onChange={(event) => setSymptomText(event.target.value)}
                         />
                     </label>
 
-                    <div className="grid gap-4 md:grid-cols-3">
+                    <div className="grid gap-3">
                         <label className="text-sm font-semibold text-slate-800">
                             Duration
-                            <select className="mt-2 w-full rounded-md border border-slate-300 px-3 py-2" value={duration} onChange={(event) => setDuration(event.target.value)}>
+                            <select className="mt-2 w-full rounded-xl border border-slate-300 px-3 py-3" value={duration} onChange={(event) => setDuration(event.target.value)}>
                                 <option>Today</option>
                                 <option>Several days</option>
                                 <option>Weeks</option>
@@ -99,22 +99,22 @@ export function UnwellFlow({ language, onSaveEntry, onStatus }: UnwellFlowProps)
                         </label>
                         <label className="text-sm font-semibold text-slate-800">
                             Emergency symptoms?
-                            <select className="mt-2 w-full rounded-md border border-slate-300 px-3 py-2" value={urgent} onChange={(event) => setUrgent(event.target.value)}>
+                            <select className="mt-2 w-full rounded-xl border border-slate-300 px-3 py-3" value={urgent} onChange={(event) => setUrgent(event.target.value)}>
                                 <option>No</option>
                                 <option>Yes</option>
                             </select>
                         </label>
                     </div>
 
-                    <div className="flex flex-wrap gap-3">
-                        <Button disabled={isLoading} onClick={() => setSymptomText(sampleSymptom)}>Use demo text</Button>
-                        <Button disabled={isLoading} onClick={translateConcern}>Prepare English</Button>
-                        <Button disabled={isLoading} onClick={createSummary} variant="primary">Create care summary</Button>
+                    <div className="grid gap-2">
+                        <Button className="w-full" disabled={isLoading} onClick={() => setSymptomText(sampleSymptom)}>Use demo text</Button>
+                        <Button className="w-full" disabled={isLoading} onClick={translateConcern}>Prepare English</Button>
+                        <Button className="w-full" disabled={isLoading} onClick={createSummary} variant="primary">Create care summary</Button>
                     </div>
                 </div>
             </Panel>
 
-            <div className="space-y-6">
+            <div className="space-y-4">
                 <Panel eyebrow="NHS staff" title="English version">
                     {translation ? (
                         <div className="space-y-3 text-sm leading-6 text-slate-700">
@@ -129,7 +129,7 @@ export function UnwellFlow({ language, onSaveEntry, onStatus }: UnwellFlowProps)
                 <Panel
                     eyebrow="Shareable"
                     title="Care summary"
-                    actions={summary && <Button onClick={saveSummary} variant="primary">Save to diary</Button>}
+                    actions={summary && <Button className="w-full" onClick={saveSummary} variant="primary">Save to diary</Button>}
                 >
                     {summary ? (
                         <div className="space-y-3 text-sm leading-6">

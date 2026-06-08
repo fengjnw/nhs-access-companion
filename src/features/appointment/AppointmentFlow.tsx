@@ -43,7 +43,7 @@ export function AppointmentFlow({ language, onSaveEntry, onStatus }: Appointment
     }
 
     return (
-        <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
+        <div className="space-y-4">
             <Panel eyebrow="During appointment" title="Capture clinician instructions">
                 <div className="space-y-4">
                     <Notice>
@@ -52,15 +52,15 @@ export function AppointmentFlow({ language, onSaveEntry, onStatus }: Appointment
                     <label className="block text-sm font-semibold text-slate-800">
                         Clinician notes or transcript
                         <textarea
-                            className="mt-2 min-h-44 w-full rounded-md border border-slate-300 px-3 py-3 text-base leading-6 focus:border-[#005eb8] focus:outline-none focus:ring-4 focus:ring-sky-100"
+                            className="mt-2 min-h-36 w-full rounded-2xl border border-slate-300 px-3 py-3 text-base leading-6 focus:border-[#005eb8] focus:outline-none focus:ring-4 focus:ring-sky-100"
                             value={notes}
                             onChange={(event) => setNotes(event.target.value)}
                         />
                     </label>
-                    <div className="flex flex-wrap gap-3">
-                        <Button disabled={isLoading} onClick={() => setNotes(sampleDoctorNote)}>Use demo note</Button>
-                        <Button disabled={isLoading} onClick={summarizeAppointment} variant="primary">Generate report</Button>
-                        <Button onClick={saveReport}>Save to diary</Button>
+                    <div className="grid gap-2">
+                        <Button className="w-full" disabled={isLoading} onClick={() => setNotes(sampleDoctorNote)}>Use demo note</Button>
+                        <Button className="w-full" disabled={isLoading} onClick={summarizeAppointment} variant="primary">Generate report</Button>
+                        <Button className="w-full" onClick={saveReport}>Save to diary</Button>
                     </div>
                 </div>
             </Panel>

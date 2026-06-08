@@ -42,20 +42,20 @@ export function AftercareFlow({ language, onSaveEntry, onStatus }: AftercareFlow
     }
 
     return (
-        <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
+        <div className="space-y-4">
             <Panel eyebrow="After care" title="Turn instructions into a plan">
                 <div className="space-y-4">
                     <label className="block text-sm font-semibold text-slate-800">
                         Medication, treatment, or follow-up instruction
                         <textarea
-                            className="mt-2 min-h-36 w-full rounded-md border border-slate-300 px-3 py-3 text-base leading-6 focus:border-[#005eb8] focus:outline-none focus:ring-4 focus:ring-sky-100"
+                            className="mt-2 min-h-32 w-full rounded-2xl border border-slate-300 px-3 py-3 text-base leading-6 focus:border-[#005eb8] focus:outline-none focus:ring-4 focus:ring-sky-100"
                             value={instruction}
                             onChange={(event) => setInstruction(event.target.value)}
                         />
                     </label>
-                    <div className="flex flex-wrap gap-3">
-                        <Button disabled={isLoading} onClick={prepareAftercare} variant="primary">Prepare plan</Button>
-                        <Button onClick={savePlan}>Save to diary</Button>
+                    <div className="grid gap-2">
+                        <Button className="w-full" disabled={isLoading} onClick={prepareAftercare} variant="primary">Prepare plan</Button>
+                        <Button className="w-full" onClick={savePlan}>Save to diary</Button>
                     </div>
                 </div>
             </Panel>
