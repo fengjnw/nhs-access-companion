@@ -8,3 +8,22 @@ dist/
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+
+# Repository hygiene: local state, credentials and reproducible outputs
+.env.*
+!.env.example
+!.env.sample
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.build/
+.pytest_cache/
+.next/
+build/
+*.log
+.library-helpers*/
+*.sqlite3
+*.sqlite3-*
+*.db
+*.db-*
